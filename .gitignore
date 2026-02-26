@@ -1,0 +1,17 @@
+# Credentials — never commit these
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.env
+venv/
+.venv/
+
+# Output files
+leads_*.csv
