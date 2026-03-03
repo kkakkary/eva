@@ -1,6 +1,7 @@
 # Credentials — never commit these
 credentials.json
 token.json
+service_account.json
 
 # Python
 __pycache__/

@@ -3,7 +3,6 @@ gmail_client.py
 Handles all Gmail API authentication, email fetching, and email sending.
 """
 
-import os
 import base64
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -11,15 +10,14 @@ from email.mime.base import MIMEBase
 from email import encoders
 from datetime import datetime
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
+import google.auth
+from google.auth import impersonated_credentials
 from googleapiclient.discovery import build
 
 from eva.config import (
-    CREDENTIALS_FILE,
-    TOKEN_FILE,
+    SERVICE_ACCOUNT_EMAIL,
     SCOPES,
+    GMAIL_ACCOUNT,
     MAX_EMAILS,
     BODY_CHAR_LIMIT,
     SUMMARY_RECIPIENT,
@@ -28,26 +26,22 @@ from eva.config import (
 
 def authenticate() -> object:
     """
-    Authenticate with Gmail via OAuth2.
-    Opens a browser on first run to authorize access, then saves token.json
-    for all future runs without prompting.
+    Authenticate with Gmail via ADC + service account impersonation.
+    On Cloud Run the attached service account is used automatically.
+    Locally, run: gcloud auth application-default login
 
     Returns:
         Gmail API service object
     """
-    creds = None
-    if os.path.exists(TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
-
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
-            creds = flow.run_local_server(port=0)
-        with open(TOKEN_FILE, "w") as token:
-            token.write(creds.to_json())
-
+    source_creds, _ = google.auth.default(
+        scopes=["https://www.googleapis.com/auth/cloud-platform"]
+    )
+    creds = impersonated_credentials.Credentials(
+        source_credentials=source_creds,
+        target_principal=SERVICE_ACCOUNT_EMAIL,
+        target_scopes=SCOPES,
+        subject=GMAIL_ACCOUNT,
+    )
     return build("gmail", "v1", credentials=creds)
 
 
@@ -96,7 +90,7 @@ def fetch_inbox_ids(service) -> list[dict]:
     page_token = None
 
     while True:
-        kwargs = {"userId": "me", "labelIds": ["INBOX"], "maxResults": 500}
+        kwargs = {"userId": "me", "labelIds": ["INBOX"], "maxResults": 500, "q": "newer_than:1d"}
         if page_token:
             kwargs["pageToken"] = page_token
 

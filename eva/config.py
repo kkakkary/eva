@@ -1,16 +1,21 @@
 """
 config.py
 All configuration, constants, and settings for EVA.
-Edit this file to customize EVA for your setup.
+Secrets are loaded from a .env file — never hardcode credentials here.
 """
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 # ─────────────────────────────────────────────
-# CREDENTIALS
+# CREDENTIALS  (set these in .env, not here)
 # ─────────────────────────────────────────────
-GEMINI_API_KEY    = "YOUR_GEMINI_API_KEY"
-SUMMARY_RECIPIENT = "you@gmail.com"       # Email address to receive the daily summary
-CREDENTIALS_FILE  = "credentials.json"    # OAuth2 credentials downloaded from Google Cloud
-TOKEN_FILE        = "token.json"          # Auto-generated on first run — do not edit
+GEMINI_API_KEY    = os.environ["GEMINI_API_KEY"]
+GMAIL_ACCOUNT     = os.environ["GMAIL_ACCOUNT"]
+SUMMARY_RECIPIENT = os.environ["SUMMARY_RECIPIENT"]
+SERVICE_ACCOUNT_EMAIL = os.environ["SERVICE_ACCOUNT_EMAIL"]
 
 # ─────────────────────────────────────────────
 # GMAIL SETTINGS

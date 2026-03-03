@@ -6,23 +6,22 @@ Handles sending email batches to Gemini and parsing structured lead data.
 import json
 import re
 
-import google.generativeai as genai
+from google import genai
 
 from eva.config import GEMINI_API_KEY, LEGAL_CASE_TYPES
 
 
-def init_model() -> genai.GenerativeModel:
+def init_model() -> genai.Client:
     """
-    Initialize and return the Gemini model.
+    Initialize and return the Gemini client.
 
     Returns:
-        Configured Gemini GenerativeModel instance
+        Configured Gemini Client instance
     """
-    genai.configure(api_key=GEMINI_API_KEY)
-    return genai.GenerativeModel("gemini-1.5-flash")
+    return genai.Client(api_key=GEMINI_API_KEY)
 
 
-def extract_leads(model: genai.GenerativeModel, email_batch: list[dict]) -> list[dict]:
+def extract_leads(client: genai.Client, email_batch: list[dict]) -> list[dict]:
     """
     Send a batch of emails to Gemini and extract legal lead data.
 
@@ -30,7 +29,7 @@ def extract_leads(model: genai.GenerativeModel, email_batch: list[dict]) -> list
         first_name, last_name, email, phone, case_type
 
     Args:
-        model:       Initialized Gemini model
+        client:      Initialized Gemini client
         email_batch: List of email dicts (from, subject, date, body)
 
     Returns:
@@ -68,7 +67,10 @@ EMAILS TO ANALYZE:
 """
 
     try:
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
         text = re.sub(r"```json|```", "", response.text.strip()).strip()
         leads = json.loads(text)
         return leads if isinstance(leads, list) else []

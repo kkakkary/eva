@@ -10,18 +10,20 @@ import time
 from datetime import datetime
 
 from eva import gmail_client, extractor, leads, reporter
-from eva.config import BATCH_SIZE
+from eva.config import BATCH_SIZE, GMAIL_ACCOUNT, SUMMARY_RECIPIENT
 
 
 def main() -> None:
     print("=" * 50)
     print("  EVA - Legal Lead Extractor")
     print(f"  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"  Scanning:  {GMAIL_ACCOUNT}")
+    print(f"  Report to: {SUMMARY_RECIPIENT}")
     print("=" * 50)
 
     # ── Authenticate ──────────────────────────────
     service = gmail_client.authenticate()
-    model   = extractor.init_model()
+    client  = extractor.init_model()
 
     # ── Fetch all inbox email IDs ─────────────────
     message_ids = gmail_client.fetch_inbox_ids(service)
@@ -35,7 +37,7 @@ def main() -> None:
         print(f"  Processing emails {i + 1}–{end} of {total}...")
 
         emails     = gmail_client.fetch_email_details(service, batch_ids)
-        batch_leads = extractor.extract_leads(model, emails)
+        batch_leads = extractor.extract_leads(client, emails)
         all_leads.extend(batch_leads)
         time.sleep(1)  # Rate limiting
 
