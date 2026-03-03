@@ -19,7 +19,7 @@ eva/
 │   └── reporter.py        # CSV and HTML email builder
 ├── main.py                # Entry point
 ├── requirements.txt
-├── .gitignore
+├── .env.example
 └── README.md
 ```
 
@@ -27,47 +27,92 @@ eva/
 
 ## Setup
 
-### 1. Install dependencies
+### 1. Install prerequisites
+
+- [Python 3.11+](https://www.python.org/downloads/)
+- [Google Cloud CLI](https://cloud.google.com/sdk/docs/install)
+
+### 2. Clone and install dependencies
+
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/kkakkary/eva.git
+cd eva
+python -m venv .venv
+
+# Mac/Linux
+.venv/bin/pip install -r requirements.txt
+
+# Windows
+.venv\Scripts\pip install -r requirements.txt
 ```
 
-### 2. Get a Gemini API key
-Go to [Google AI Studio](https://aistudio.google.com/) and create an API key.
+### 3. Get a Gemini API key
 
-### 3. Enable the Gmail API
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project
-3. Enable the **Gmail API**
-4. Go to **Credentials** → Create **OAuth 2.0 Client ID** (Desktop App)
-5. Download the credentials as `credentials.json` and place it in the project root
+1. Go to [Google AI Studio](https://aistudio.google.com/apikey)
+2. Click **Create API key** and select your GCP project
+3. Copy the key
 
-### 4. Configure EVA
-Edit `eva/config.py`:
-```python
-GEMINI_API_KEY    = "your-gemini-api-key"
-SUMMARY_RECIPIENT = "you@gmail.com"
+### 4. Set up Gmail access (Google Cloud)
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create or select a project
+2. Enable the **Gmail API**
+3. Go to **IAM & Admin → Service Accounts** → create a service account
+4. Grant it `roles/iam.serviceAccountTokenCreator` on itself
+5. Enable **Domain-wide Delegation** on the service account
+6. In [Google Workspace Admin](https://admin.google.com) → Security → API Controls → Domain-wide Delegation → **Add new**:
+   - Client ID: *(your service account's OAuth2 Client ID)*
+   - Scopes: `https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/gmail.send`
+
+### 5. Configure EVA
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```
+GEMINI_API_KEY=your_gemini_api_key_here
+GMAIL_ACCOUNT=inbox@yourdomain.com
+SUMMARY_RECIPIENT=you@yourdomain.com
+SERVICE_ACCOUNT_EMAIL=your-sa@your-project.iam.gserviceaccount.com
 ```
 
-Customize `LEGAL_CASE_TYPES` to match your practice areas.
+Customize `LEGAL_CASE_TYPES` in `eva/config.py` to match your practice areas.
 
-### 5. First run
+### 6. Authenticate and run
+
 ```bash
-python main.py
+gcloud auth application-default login
+gcloud auth application-default set-quota-project YOUR_PROJECT_ID
+
+# Mac/Linux
+.venv/bin/python main.py
+
+# Windows
+.venv\Scripts\python main.py
 ```
-A browser window will open for Gmail authorization. After approving, `token.json` is saved and future runs are fully automated.
 
 ---
 
-## Scheduling (Windows Task Scheduler)
+## Scheduling
+
+### Windows Task Scheduler
 
 1. Open **Task Scheduler** → **Create Basic Task**
 2. **Trigger:** Daily at 8:00 AM
 3. **Action:** Start a program
-   - Program: `python`
+   - Program: `C:\path\to\eva\.venv\Scripts\python.exe`
    - Arguments: `C:\path\to\eva\main.py`
    - Start in: `C:\path\to\eva\`
 4. Check **Run whether user is logged on or not**
+
+### Mac/Linux (cron)
+
+```bash
+crontab -e
+```
+
+Add:
+```
+0 8 * * * /path/to/eva/.venv/bin/python /path/to/eva/main.py >> /path/to/eva/eva.log 2>&1
+```
 
 ---
 
@@ -76,8 +121,10 @@ A browser window will open for Gmail authorization. After approving, `token.json
 | Setting | Default | Description |
 |---|---|---|
 | `GEMINI_API_KEY` | — | Your Gemini API key |
+| `GMAIL_ACCOUNT` | — | Gmail inbox to scan |
 | `SUMMARY_RECIPIENT` | — | Email address to receive daily summary |
-| `MAX_EMAILS` | `2000` | Max inbox emails to scan. `None` = no limit |
+| `SERVICE_ACCOUNT_EMAIL` | — | GCP service account with domain-wide delegation |
+| `MAX_EMAILS` | `2000` | Max inbox emails to scan per run |
 | `BATCH_SIZE` | `15` | Emails per Gemini API call |
 | `BODY_CHAR_LIMIT` | `1500` | Max characters read per email body |
 
@@ -85,6 +132,6 @@ A browser window will open for Gmail authorization. After approving, `token.json
 
 ## Notes
 
-- **First run on a large inbox will take time.** A 2,000 email inbox takes roughly 5–10 minutes depending on Gemini response times.
-- **`credentials.json` and `token.json` are in `.gitignore`** — never commit these files.
+- EVA only scans emails from the **last 24 hours** on each run.
 - **Deduplication:** If the same person emailed multiple times, they appear once in the summary with a touchpoint count.
+- **`.env` is in `.gitignore`** — never commit it.
