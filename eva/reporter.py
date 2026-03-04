@@ -8,17 +8,8 @@ import csv
 from datetime import datetime
 
 
-def build_csv(leads: list[dict]) -> str:
-    """
-    Build a CSV string from a list of leads.
-    Columns: First Name, Last Name, Email, Phone, Case Type
-
-    Args:
-        leads: Deduplicated list of lead dicts
-
-    Returns:
-        CSV content as a string
-    """
+def _write_csv(leads: list[dict]) -> str:
+    """Write a list of lead dicts to a CSV string."""
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["First Name", "Last Name", "Email", "Phone", "Case Type"])
@@ -31,6 +22,23 @@ def build_csv(leads: list[dict]) -> str:
             lead.get("case_type")  or "Unknown",
         ])
     return output.getvalue()
+
+
+def build_csvs(leads: list[dict]) -> tuple[str, str]:
+    """
+    Build two CSV strings from a list of leads.
+
+    Args:
+        leads: Deduplicated list of lead dicts
+
+    Returns:
+        Tuple of (strict_csv, broad_csv):
+          - strict_csv: only leads with first name, last name, AND email
+          - broad_csv:  leads with first name, last name, AND (email or phone)
+    """
+    strict = [l for l in leads if l.get("first_name") and l.get("email")]
+    broad  = [l for l in leads if l.get("first_name") and (l.get("email") or l.get("phone"))]
+    return _write_csv(strict), _write_csv(broad)
 
 
 def build_html(leads: list[dict], total_emails_scanned: int) -> str:

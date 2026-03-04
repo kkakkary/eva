@@ -9,7 +9,7 @@ Usage:
 import time
 from datetime import datetime
 
-from eva import gmail_client, extractor, leads, reporter
+from eva import gmail_client, extractor, leads, reporter, sheets_client
 from eva.config import BATCH_SIZE, GMAIL_ACCOUNT, SUMMARY_RECIPIENT
 
 
@@ -51,10 +51,13 @@ def main() -> None:
         print("No leads found. No email sent.")
         return
 
+    # ── Push to Google Sheets ──────────────────────
+    sheets_client.append_leads(unique_leads)
+
     # ── Build and send summary ────────────────────
-    html     = reporter.build_html(unique_leads, total)
-    csv_data = reporter.build_csv(unique_leads)
-    gmail_client.send_summary(service, html, csv_data, len(unique_leads))
+    html = reporter.build_html(unique_leads, total)
+    csv_strict, csv_broad = reporter.build_csvs(unique_leads)
+    gmail_client.send_summary(service, html, csv_strict, csv_broad, len(unique_leads))
 
     print("\nDone!")
 

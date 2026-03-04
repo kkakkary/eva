@@ -141,17 +141,19 @@ def fetch_email_details(service, msg_ids: list[dict]) -> list[dict]:
     return emails
 
 
-def send_summary(service, html_content: str, csv_content: str, lead_count: int) -> None:
+def send_summary(service, html_content: str, csv_strict: str, csv_broad: str, lead_count: int) -> None:
     """
-    Send the daily lead summary email with a CSV attachment.
+    Send the daily lead summary email with two CSV attachments.
 
     Args:
         service:      Authenticated Gmail API service
         html_content: HTML body of the summary email
-        csv_content:  CSV string to attach
+        csv_strict:   CSV with leads that have first name, last name, and email
+        csv_broad:    CSV with leads that have first name, last name, and email or phone
         lead_count:   Number of leads found (used in subject line)
     """
     today   = datetime.now().strftime("%B %d, %Y")
+    date_str = datetime.now().strftime('%Y-%m-%d')
     subject = f"EVA Lead Summary - {lead_count} Leads - {today}"
 
     msg = MIMEMultipart("mixed")
@@ -161,12 +163,13 @@ def send_summary(service, html_content: str, csv_content: str, lead_count: int) 
 
     msg.attach(MIMEText(html_content, "html"))
 
-    attachment = MIMEBase("text", "csv")
-    attachment.set_payload(csv_content.encode("utf-8"))
-    encoders.encode_base64(attachment)
-    filename = f"leads_{datetime.now().strftime('%Y-%m-%d')}.csv"
-    attachment.add_header("Content-Disposition", "attachment", filename=filename)
-    msg.attach(attachment)
+    for csv_content, label in [(csv_strict, "MyCase"), (csv_broad, "GoogleForms")]:
+        attachment = MIMEBase("text", "csv")
+        attachment.set_payload(csv_content.encode("utf-8"))
+        encoders.encode_base64(attachment)
+        filename = f"leads_{label}_{date_str}.csv"
+        attachment.add_header("Content-Disposition", "attachment", filename=filename)
+        msg.attach(attachment)
 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()

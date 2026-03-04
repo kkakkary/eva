@@ -3,6 +3,8 @@ leads.py
 Lead deduplication and merging logic.
 """
 
+import re
+
 
 def deduplicate(leads: list[dict]) -> list[dict]:
     """
@@ -24,9 +26,13 @@ def deduplicate(leads: list[dict]) -> list[dict]:
         key = (lead.get("email") or "").lower().strip()
 
         if not key:
-            first = (lead.get("first_name") or "").lower().strip()
-            last  = (lead.get("last_name")  or "").lower().strip()
-            key   = f"{first}_{last}" or "unknown"
+            phone = re.sub(r"\D", "", lead.get("phone") or "")
+            if phone:
+                key = phone
+            else:
+                first = (lead.get("first_name") or "").lower().strip()
+                last  = (lead.get("last_name")  or "").lower().strip()
+                key   = f"{first}_{last}" or "unknown"
 
         if key in seen:
             existing = seen[key]
